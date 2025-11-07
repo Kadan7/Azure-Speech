@@ -13,9 +13,9 @@ public class AsrController {
     public String transcribe() throws URISyntaxException, InterruptedException, java.util.concurrent.ExecutionException {
         SpeechRecognizeFromFile speechRecognizeFromFile = new SpeechRecognizeFromFile();
         // TODO: Externalize sensitive values (application.properties or environment variables)
-        String subscriptionKey = "xxxxxxx";
+        String subscriptionKey = "here goes your key";
         String endpointUrl = "https://southeastasia.api.cognitive.microsoft.com/";
-        String wavPath = "/Users/lijunjie/downloads/long1.wav"; // TODO: make dynamic (query param or upload)
+        String wavPath = "long1.wav"; // Loads from src/main/resources/ when packaged as JAR
         speechRecognizeFromFile.recognize(wavPath,subscriptionKey, endpointUrl);
 
         return "success";

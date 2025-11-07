@@ -2,7 +2,11 @@ package com.junjie.asr_demo;
 import com.microsoft.cognitiveservices.speech.*;
 import com.microsoft.cognitiveservices.speech.audio.AudioConfig;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.net.URI;
+import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
@@ -24,8 +28,44 @@ public class SpeechRecognizeFromFile {
         recognizedFromFile(audioFilePath,speechConfig,autoDetectSourceLanguageConfig);
     }
 
+    /**
+     * Recognizes speech from a file. Supports both regular file paths and classpath resources.
+     * If the file path doesn't exist as a regular file, tries to load it from classpath.
+     */
     public void recognizedFromFile(String audioFilePath,SpeechConfig speechConfig,AutoDetectSourceLanguageConfig autoDetectSourceLanguageConfig) throws ExecutionException, InterruptedException {
-        AudioConfig audioConfig = AudioConfig.fromWavFileInput(audioFilePath);
+        AudioConfig audioConfig;
+        File tempFile = null;
+        
+        try {
+            // First try as regular file path
+            File file = new File(audioFilePath);
+            if (file.exists()) {
+                audioConfig = AudioConfig.fromWavFileInput(audioFilePath);
+            } else {
+                // Try loading from classpath
+                InputStream inputStream = getClass().getClassLoader().getResourceAsStream(audioFilePath);
+                if (inputStream == null) {
+                    throw new IllegalArgumentException("Audio file not found: " + audioFilePath + " (checked filesystem and classpath)");
+                }
+                
+                // Copy classpath resource to temporary file (required by Azure SDK)
+                tempFile = Files.createTempFile("speech-", ".wav").toFile();
+                tempFile.deleteOnExit();
+                try (FileOutputStream out = new FileOutputStream(tempFile)) {
+                    byte[] buffer = new byte[8192];
+                    int bytesRead;
+                    while ((bytesRead = inputStream.read(buffer)) != -1) {
+                        out.write(buffer, 0, bytesRead);
+                    }
+                }
+                inputStream.close();
+                audioConfig = AudioConfig.fromWavFileInput(tempFile.getAbsolutePath());
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to load audio file: " + audioFilePath, e);
+        }
+        
+        final File finalTempFile = tempFile;
         SpeechRecognizer speechRecognizer = new SpeechRecognizer(speechConfig,autoDetectSourceLanguageConfig,audioConfig);
         
         final Semaphore doneSemaphone = new Semaphore(0);
@@ -79,10 +119,10 @@ public class SpeechRecognizeFromFile {
         // Stop continuous recognition
         speechRecognizer.stopContinuousRecognitionAsync().get();
 
-        // for (SourceLanguageConfig sourceLanguageConfig : sourceLanguageConfigs)
-        // {
-        //     sourceLanguageConfig.close();
-        // }
+        // Clean up temp file if created
+        if (finalTempFile != null && finalTempFile.exists()) {
+            finalTempFile.delete();
+        }
 
         autoDetectSourceLanguageConfig.close();
         audioConfig.close();
