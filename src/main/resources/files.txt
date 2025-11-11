@@ -1,0 +1,12 @@
+
+file 'long1.wav'
+file 'long1.wav'
+file 'long1.wav'
+file 'long1.wav'
+file 'long1.wav'
+file 'long1.wav'
+file 'long1.wav'
+file 'long1.wav'
+file 'long1.wav'
+file 'long1.wav'
+
